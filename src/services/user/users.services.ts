@@ -40,7 +40,7 @@ export const getUserQuery = async (id: string) => {
   const user = await db.query.users.findFirst({
     where: eq(users.id, id),
     columns: { passwordHash: false },
-    with: { companies: true },
+    with: { company: true },
   });
 
   if (!user) throw new NotFoundError("User not found");

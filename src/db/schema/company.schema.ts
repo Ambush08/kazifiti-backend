@@ -5,7 +5,7 @@ import { users } from "./users.schema.js";
 
 export const companies = pgTable('companies', {
     id: uuid('id').defaultRandom().primaryKey(),
-    ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade'}),
+    ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade'}).unique(),
     name: text('name').notNull(),
     websiteUrl: text('website_url'),
     location: text('location').notNull(),

@@ -16,6 +16,16 @@ const jsonArray = z.preprocess(
     .min(1),
 );
 
+const PG_INT_MAX = 2_147_483_647;
+
+const salary = z.coerce
+  .number()
+  .int({ message: "Salary must be a whole number" })
+  .positive({ message: "Salary must be greater than 0" })
+  .max(PG_INT_MAX, { message: `Salary must not exceed ${PG_INT_MAX}` });
+
+
+
 const createJobSChema = z
   .object({
     title: z.string().trim().min(1, { message: "Job title is required" }),
@@ -25,8 +35,8 @@ const createJobSChema = z
       .min(1, { message: "Descrition is required" }),
     jobType: z.enum(["contract", "full-time", "internship", "part-time"]),
     location: z.string().trim().min(1, { message: "Location is required" }),
-    salaryMin: z.coerce.number().positive(),
-    salaryMax: z.coerce.number().positive(),
+    salaryMin: salary,
+    salaryMax: salary,
     status: z.enum(["open", "closed"]).optional(),
     experienceLevel: z.enum(["junior", "mid", "senior"]),
     categoryId: z.uuid(),

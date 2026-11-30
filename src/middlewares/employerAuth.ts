@@ -3,9 +3,8 @@ import { getUserQuery } from "../services/user/users.services.js";
 import { RequestAuth } from "./authenticate.js";
 import { Response, NextFunction } from "express";
 
-
 export interface RequestEmployer extends RequestAuth {
-  companyId?: string
+  companyId?: string;
 }
 
 const employerAuth = async (
@@ -22,9 +21,10 @@ const employerAuth = async (
   try {
     dbUser = await getUserQuery(user.userId);
   } catch (error) {
-    if (error instanceof Error) {
-      throw new AppError(404, "Not authorized");
+    if (error instanceof AppError && error.statusCode === 404) {
+      throw new AppError(401, "Unauthorized", { cause: error });
     }
+    throw error;
   }
 
   if (dbUser?.tokenVersion !== user.tokenVersion) {
@@ -39,12 +39,11 @@ const employerAuth = async (
     throw new AppError(403, "Forbidden");
   }
 
-  req.companyId = dbUser.companies[0].id;
+  req.companyId = dbUser.company?.id;
 
-  console.log(req.companyId)
+  console.log(req.companyId);
 
   next();
 };
-
 
 export default employerAuth;
