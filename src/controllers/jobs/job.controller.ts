@@ -24,7 +24,7 @@ export const createJob = async (req: RequestEmployer, res: Response) => {
       categoryId,
       skills,
       responsibilities,
-      workPlace,
+      workplace,
     } = req.body;
 
     const data = {
@@ -39,7 +39,7 @@ export const createJob = async (req: RequestEmployer, res: Response) => {
       categoryId,
       skills,
       responsibilities,
-      workPlace,
+      workplace,
       companyId,
     };
 
@@ -110,6 +110,8 @@ export const getJobPost = async (req: RequestAuth, res: Response) => {
       job,
     });
   } catch (error) {
+    if (error instanceof AppError) throw error;
+    
     req.log.error({ err: error }, "Failed to get job post");
 
     throw new AppError(500, "Internal server error");
@@ -136,7 +138,7 @@ export const updateJob = async (req: RequestEmployer, res: Response) => {
       categoryId,
       skills,
       responsibilities,
-      workPlace,
+      workplace,
     } = req.body;
 
     const data = {
@@ -152,7 +154,7 @@ export const updateJob = async (req: RequestEmployer, res: Response) => {
       categoryId,
       skills,
       responsibilities,
-      workPlace,
+      workplace,
     };
 
     if (!id) throw new AppError(400, "Missing job id");
@@ -163,9 +165,11 @@ export const updateJob = async (req: RequestEmployer, res: Response) => {
 
     return res.status(200).json({
       message: "Job updated successfully",
-      job: updateJob,
+      job: updatedJob,
     });
   } catch (error) {
+    if (error instanceof AppError) throw error;
+
     req.log.error({ err: error }, "Failed to update job post");
 
     throw new AppError(500, "Internal server error");

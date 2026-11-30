@@ -40,7 +40,7 @@ const createJobSChema = z
     categoryId: z.uuid(),
     skills: jsonArray,
     responsibilities: jsonArray,
-    workPlace: z.enum(["on-site", "remote", "hybrid"]),
+    workplace: z.enum(["on-site", "remote", "hybrid"]),
   })
   .refine((data) => data.salaryMax >= data.salaryMin, {
     message: "SalaryMax must be greater or equal to salaryMin",
@@ -72,7 +72,7 @@ const updateJob = z
     categoryId: z.uuid(),
     skills: jsonArray,
     responsibilities: jsonArray,
-    workPlace: z.enum(["on-site", "remote", "hybrid"]),
+    workplace: z.enum(["on-site", "remote", "hybrid"]),
   })
   .refine((data) => data.salaryMax >= data.salaryMin, {
     message: "SalaryMax must be greater or equal to salaryMin",
