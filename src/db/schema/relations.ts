@@ -12,10 +12,10 @@ import { payments } from "./payments.schema.js";
 
 
 //User Relations
-export const userRelations = relations(users, ({many}) => ({
+export const userRelations = relations(users, ({many, one}) => ({
     applications: many(applications),
     savedJobs: many(savedJobs),
-    companies: many(companies),
+    company: one(companies),
     payments: many(payments),
     subscriptions: many(subscriptions)
 }));
