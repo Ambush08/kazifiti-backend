@@ -4,7 +4,7 @@ import { eq, and, desc, count } from "drizzle-orm";
 import { AppError } from "../../errors/AppError.js";
 
 
-type UpdateJobFields = Pick< Job, 'approvalStatus' | 'categoryId' | 'description' | 'experienceLevel' | 'jobType' | 'location' | 'responsibilities' | 'salaryMax' | 'salaryMin' | 'skills' | 'status' | 'title' | 'workplace'>
+type UpdateJobFields = Pick< Job, 'categoryId' | 'description' | 'experienceLevel' | 'jobType' | 'location' | 'responsibilities' | 'salaryMax' | 'salaryMin' | 'skills' | 'status' | 'title' | 'workplace'>
 
 export const createJobService = async (data: NewJob) => {
   const [job] = await db.insert(jobs).values(data).returning({
@@ -28,7 +28,7 @@ export const createJobService = async (data: NewJob) => {
 };
 
 //Get job posts service
-export const getJobs = async (pageSize = 10, page = 1) => {
+export const getJobsService = async ( page = 1, pageSize = 10) => {
   const limit = Math.min(Math.max(pageSize, 1), 50);
   const offset = (Math.max(page, 1) - 1) * limit;
 
@@ -38,7 +38,7 @@ export const getJobs = async (pageSize = 10, page = 1) => {
   );
 
 
-  const [items, [{ total }]] = await Promise.all([
+  const [jobPosts, [{ total }]] = await Promise.all([
     db.query.jobs.findMany({
         where: validJobs,
         limit,
@@ -55,7 +55,7 @@ export const getJobs = async (pageSize = 10, page = 1) => {
   ]);
 
   return {
-    items,
+    jobPosts,
     pagination: {
         page: Math.max(page, 1),
         pageSize: limit,
@@ -67,7 +67,7 @@ export const getJobs = async (pageSize = 10, page = 1) => {
 
 
 //Get single job post service
-export const getJob = async (id: string) => {
+export const getJobService = async (id: string) => {
     const job = await db
     .query
     .jobs
