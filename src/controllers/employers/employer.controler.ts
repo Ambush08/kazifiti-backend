@@ -77,7 +77,7 @@ export const registerEmployer = async (req: Request, res: Response) => {
     try {
       await sendEmail(
         user.email,
-        "<strong>Verify your email</strong>",
+        "Verify your email",
         `
         <p>
             <a href="${verifyEmailUrl}">${verifyEmailUrl}</a>

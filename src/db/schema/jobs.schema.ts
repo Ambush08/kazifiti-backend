@@ -18,13 +18,10 @@ export const jobs = pgTable('jobs', {
     status: status().notNull().default('open'),
     approvalStatus: approvalStatus().notNull().default('Pending'),
     experienceLevel: experienceLevel().notNull(),
-    logo: text('logo').notNull(),
-    publicId: text('public_id').notNull(),
     categoryId: uuid('category_id').notNull().references(() => categories.id, { onDelete : 'cascade'}),
     skills: text('skills').array().default([]),
     responsibilities: text('responsibilities').array().default([]),
     workplace: workPlace().notNull().default('on-site'),
-    isApproved: boolean('is_approved').default(false),
     createdAt: timestamp('created_at', { mode: 'date'}).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { mode : 'date'}).notNull().defaultNow().$onUpdate(() => new Date()),
 });
