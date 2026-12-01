@@ -70,7 +70,7 @@ export const getSavedJobsService = async (userId: string) => {
 };
 
 //Get saved job
-export const savedJobService = async (userId: string, jobId: string) => {
+export const getSavedJobService = async (userId: string, jobId: string) => {
   const savedJob = await db.query.savedJobs.findFirst({
     where: and(eq(savedJobs.userId, userId), eq(savedJobs.jobId, jobId)),
     with: {
