@@ -2,6 +2,13 @@ import { Response } from 'express';
 import { RequestAuth } from '../../middlewares/authenticate.js';
 import * as savedJobsServices from '../../services/savedJobs/savedJobs.services.js';
 import { AppError } from '../../errors/AppError.js';
+import { z } from 'zod';
+
+
+
+const jobIdParams = z.object({
+  jobId: z.guid({ message: "Invalid job id" }),
+});
 
 
 
@@ -12,7 +19,11 @@ export const saveJob = async (req: RequestAuth, res: Response) => {
 
         if(!userId) throw new AppError(401, 'Unauthorized');
 
-        const jobId = req.params.jobId as string;
+        const result = jobIdParams.safeParse(req.params);
+
+        if(!result.success) throw new AppError(400, 'Invalid job id');
+
+        const jobId = result.data.jobId;
 
         if(!jobId) throw new AppError(400, 'Missing job id');
 
@@ -63,7 +74,11 @@ export const getSavedJob = async (req: RequestAuth, res: Response) => {
     try {
         const userId = req.user?.userId as string;
 
-        const jobId = req.params.jobId as string;
+        const result = jobIdParams.safeParse(req.params);
+
+        if(!result.success) throw new AppError(400, 'Invalid job id');
+
+        const jobId = result.data.jobId;
 
         if(!userId) throw new AppError(401, 'Unauthorized');
 
@@ -94,7 +109,11 @@ export const deleteSavedJob = async( req: RequestAuth, res: Response) => {
     try{
         const userId = req.user?.userId as string;
 
-        const jobId = req.params.jobId as string;
+        const result = jobIdParams.safeParse(req.params);
+
+        if(!result.success) throw new AppError(400, 'Invalid job id');
+
+        const jobId = result.data.jobId;
 
         if(!userId) throw new AppError(401, 'Unauthorized');
 

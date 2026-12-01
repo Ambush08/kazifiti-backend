@@ -17,8 +17,11 @@ const requireUserRole = async (
   try {
     user = await userServices.getUserQuery(userId);
   } catch (error) {
-    if (error instanceof AppError && error.statusCode === 404)
+    if (error instanceof AppError && error.statusCode === 404){
       throw new AppError(404, "User not found");
+    }
+
+    throw error;
   }
 
   if (user?.tokenVersion !== req.user?.tokenVersion)
