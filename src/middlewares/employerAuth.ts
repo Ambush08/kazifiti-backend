@@ -41,8 +41,6 @@ const employerAuth = async (
 
   req.companyId = dbUser.company?.id;
 
-  console.log(req.companyId);
-
   next();
 };
 

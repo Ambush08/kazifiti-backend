@@ -7,7 +7,6 @@ import {
 import { eq, and, exists, sql, desc } from "drizzle-orm";
 import { jobs } from "../../db/schema/jobs.schema.js";
 import { AppError } from "../../errors/AppError.js";
-import { id } from "zod/locales";
 
 //Save a job service
 export const saveJobService = async (userId: string, jobId: string) => {
@@ -70,9 +69,23 @@ export const getSavedJobsService = async (userId: string) => {
 };
 
 //Get saved job
-export const savedJobService = async (userId: string, jobId: string) => {
+export const getSavedJobService = async (userId: string, jobId: string) => {
   const savedJob = await db.query.savedJobs.findFirst({
-    where: and(eq(savedJobs.userId, userId), eq(savedJobs.jobId, jobId)),
+    where: and(
+      eq(savedJobs.userId, userId),
+      eq(savedJobs.jobId, jobId),
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(jobs)
+          .where(
+            and(
+              eq(jobs.id, savedJobs.jobId),
+              eq(jobs.approvalStatus, "Approved"),
+            ),
+          ),
+      ),
+    ),
     with: {
       job: {
         columns: {
@@ -87,40 +100,38 @@ export const savedJobService = async (userId: string, jobId: string) => {
           status: true,
           description: true,
           skills: true,
-          responsibilities: true
+          responsibilities: true,
         },
         with: {
-            company: {
-                columns: { id: true, name: true, industry: true, logo: true, websiteUrl: true}
-            }
-        }
+          company: {
+            columns: {
+              id: true,
+              name: true,
+              industry: true,
+              logo: true,
+              websiteUrl: true,
+            },
+          },
+        },
       },
     },
   });
 
-  if(!savedJob) throw new AppError(404, 'Job not found');
-
+  if (!savedJob) throw new AppError(404, "Job not found");
 
   return savedJob;
 };
 
-
 //Delete saved job
 export const deleteSavedJobService = async (userId: string, jobId: string) => {
-    const [savedJob] = await db.
-    delete(savedJobs)
-    .where(
-        and(
-            eq(savedJobs.userId, userId),
-            eq(savedJobs.jobId, jobId)
-        )
-    )
+  const [savedJob] = await db
+    .delete(savedJobs)
+    .where(and(eq(savedJobs.userId, userId), eq(savedJobs.jobId, jobId)))
     .returning({
-        id: savedJobs.id
-    })
+      id: savedJobs.id,
+    });
 
-    if(!savedJob) throw new AppError(404, 'Job not found');
+  if (!savedJob) throw new AppError(404, "Job not found");
 
-
-    return savedJob;
-}
+  return savedJob;
+};

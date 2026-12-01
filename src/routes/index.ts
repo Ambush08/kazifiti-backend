@@ -1,7 +1,8 @@
 import { Router } from "express";
 import userRouter from './users.routes.js';
 import categoryRouter from './category.routes.js';
-import jobRouter from './job.routes.js'
+import jobRouter from './job.routes.js';
+import savedJobsRouter from './saveJobs.routes.js';
 
 
 export const apiRouter = Router();
@@ -15,6 +16,10 @@ apiRouter.use('/api/categories', categoryRouter);
 
 //Job routes
 apiRouter.use('/api/jobs', jobRouter);
+
+
+//Saved jobs routes
+apiRouter.use('/api/saved-jobs', savedJobsRouter);
 
 
 export default apiRouter;
