@@ -8,7 +8,7 @@ import {
   type NewApplication,
 } from "../../db/schema/jobApplication.schema.js";
 import { AppError } from "../../errors/AppError.js";
-import { eq, and, count, inArray } from "drizzle-orm";
+import { eq, and, count, inArray, desc } from "drizzle-orm";
 
 type ApplicationData = Pick<
   NewApplication,
@@ -35,9 +35,7 @@ export const createApplicationService = async (
       coverLetterUrl: data.coverLetterUrl,
       coverLetterPublicId: data.coverLetterPublicId,
     })
-    .onConflictDoNothing({
-      target: [applications.applicantId, applications.jobId],
-    })
+    .onConflictDoNothing({ target: [applications.applicantId, applications.jobId] })
     .returning({
       id: applications.id,
       applicantId: applications.applicantId,
@@ -76,7 +74,7 @@ export const getUserApplicationsService = async (userId: string) => {
 };
 
 //Get application by id service
-export const getApplicationByIdService = async (applicationId: string) => {
+export const getApplicationByIdService = async (applicationId: string, applicantId: string) => {
   const application = await db.query.applications.findFirst({
     where: eq(applications.id, applicationId),
     with: {
@@ -146,7 +144,9 @@ export const getEmployerApplicationsService = async (
         id: applications.id,
         status: applications.status,
         createdAt: applications.createdAt,
+        resumeUrl: applications.resumeUrl,
         resumePublicId: applications.resumePublicId,
+        coverLetterUrl: applications.coverLetterUrl,
         coverLetterPublicId: applications.coverLetterPublicId,
         applicant: {
           id: users.id,
@@ -160,6 +160,7 @@ export const getEmployerApplicationsService = async (
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
       .innerJoin(users, eq(applications.applicantId, users.id))
       .where(where)
+      .orderBy(desc(applications.createdAt), desc(applications.id))
       .limit(limit)
       .offset((page - 1) * limit),
 
