@@ -36,7 +36,7 @@ const employerAuth = async (
       { userId: dbUser?.id, path: req.path },
       "Employer access denied",
     );
-    throw new AppError(403, "Forbidden");
+    throw new AppError(403, "Forbidden. Employer access only");
   }
 
   req.companyId = dbUser.company?.id;

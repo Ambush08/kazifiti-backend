@@ -1,13 +1,10 @@
+import { UploadApiOptions } from "cloudinary";
 import cloudinary from "../config/cloudinary.js";
 import { AppError } from "../errors/AppError.js";
 
-const uploadToCloudinary = async (filePath: string) => {
+const uploadToCloudinary = async (filePath: string, options: UploadApiOptions = {}) => {
   try {
-    const upoadResult = await cloudinary.uploader.upload(filePath, {
-      folder: "company-logos",
-      resource_type: "image",
-      allowed_formats: ["png", "jpg", "jpeg", "webp"],
-    });
+    const upoadResult = await cloudinary.uploader.upload(filePath, options);
 
     return {
       url: upoadResult.secure_url,

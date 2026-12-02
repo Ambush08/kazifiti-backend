@@ -25,6 +25,18 @@ export const getCompanyQuery = async (id: string) => {
   return company;
 };
 
+
+//Get company by owner Id
+export const getCompanyByOwnerIdQuery = async (ownerId: string) => {
+  const company = await db.query.companies.findFirst({
+    where: eq(companies.ownerId, ownerId),
+  });
+
+  if (!company) throw new AppError(404, "Company not found");
+
+  return company;
+};
+
 //Get list of companies registered
 export const getCompaniesQuery = async (limit = 20, offset = 0) => {
   return await db.query.companies.findMany({

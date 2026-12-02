@@ -52,7 +52,12 @@ export const registerEmployer = async (req: Request, res: Response) => {
     const passwordHash = await hashPassword(password);
 
     //Upload to cloudinary
-    result = file ? await uploadToCloudinary(file.path) : undefined;
+    result = file ? await uploadToCloudinary(file.path, {
+      folder: "company-logos",
+      resource_type: "image",
+      allowed_formats: ["png", "jpg", "jpeg", "webp"],
+      use_filename: true,
+    }) : undefined;
 
     const userData: UserData = {
       firstName,
