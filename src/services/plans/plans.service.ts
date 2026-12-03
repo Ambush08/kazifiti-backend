@@ -51,7 +51,7 @@ export const getPlansByIdService = async (planId: string) => {
 
 
 //Update plan
-export const updatePlanService = async (planId: string, data: Partial<NewPlan>) => {
+export const updatePlanService = async (planId: string, data: Partial<Plan>) => {
     const [plan] = await db
     .update(plans)
     .set(data)
