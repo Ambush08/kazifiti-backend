@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-const jsonArray = z.preprocess(
-  (v) => {
-    if (typeof v !== "string") return v;
+export const jsonArray = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return value;
     try {
-      return JSON.parse(v);
+      return JSON.parse(value);
     } catch {
-      return v; // leave it as a string so the array check fails with a clear error
+      return value; 
     }
   },
   z

@@ -34,7 +34,7 @@ export const getPlansService = async() => {
 
 
 //Get plan by id
-export const getPlansByIdService = async (planId: string) => {
+export const getPlanByIdService = async (planId: string) => {
     const plan = await db
     .query
     .plans
