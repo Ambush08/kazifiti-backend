@@ -101,7 +101,7 @@ export const updatePlan = async (req: RequestAuth, res: Response) => {
 
     if (!result.success) throw new AppError(400, "Invalid plan id");
 
-    const { name, features, price, sortOrder, durationDays, isValid } =
+    const { name, features, price, sortOrder, durationDays, isActive } =
       req.body;
 
     const data = {
@@ -110,7 +110,7 @@ export const updatePlan = async (req: RequestAuth, res: Response) => {
       price,
       sortOrder,
       durationDays,
-      isValid,
+      isActive,
     };
 
     const plan = await planServices.updatePlanService(result.data.planId, data);
@@ -155,7 +155,7 @@ export const deletePlan = async( req: RequestAuth, res: Response) => {
             message: "Plan deleted successfully",
             plan
         });
-        
+
     } catch (error) {
         if(error instanceof AppError) throw error;
 
