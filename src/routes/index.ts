@@ -4,27 +4,32 @@ import categoryRouter from './category.routes.js';
 import jobRouter from './job.routes.js';
 import savedJobsRouter from './saveJobs.routes.js';
 import applicationsRouter from './applications.routes.js';
+import plansRouter from './plans.routes.js';
 
 
 export const apiRouter = Router();
 
 //User routes
-apiRouter.use('/api/user/auth', userRouter);
+apiRouter.use('/api/v1/user/auth', userRouter);
 
 //category routes
-apiRouter.use('/api/categories', categoryRouter);
+apiRouter.use('/api/v1/categories', categoryRouter);
 
 
 //Job routes
-apiRouter.use('/api/jobs', jobRouter);
+apiRouter.use('/api/v1/jobs', jobRouter);
 
 
 //Saved jobs routes
-apiRouter.use('/api/saved-jobs', savedJobsRouter);
+apiRouter.use('/api/v1/saved-jobs', savedJobsRouter);
 
 
 //Applications routes
-apiRouter.use('/api/applications', applicationsRouter);
+apiRouter.use('/api/v1/applications', applicationsRouter);
+
+
+//Plans routes
+apiRouter.use('/api/v1/plans', plansRouter);
 
 
 export default apiRouter;

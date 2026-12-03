@@ -76,7 +76,7 @@ export const registerEmployer = async (req: Request, res: Response) => {
     //Create email verification token
     const token = verifyEmailToken(user.id);
 
-    const verifyEmailUrl = `${getAppUrl()}/api/user/auth/verify-email?token=${token}`;
+    const verifyEmailUrl = `${getAppUrl()}/api/v1/user/auth/verify-email?token=${token}`;
 
     //Send email verification link
     try {
