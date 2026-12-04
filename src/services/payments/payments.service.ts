@@ -21,44 +21,66 @@ export const startPaymentService = async (
 
   if (!plan) throw new AppError(404, "Plan not found");
 
-  return await db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(subscriptions)
-      .where(
-        and(
-          eq(subscriptions.userId, userId),
-          inArray(subscriptions.status, ["pending", "active"]),
-        ),
-      )
-      .limit(1);
+  try {
+    return await db.transaction(async (tx) => {
+      await tx
+        .update(subscriptions)
+        .set({
+          status: "expired",
+        })
+        .where(
+          and(
+            eq(subscriptions.userId, userId),
+            eq(subscriptions.status, "active"),
+            eq(subscriptions.endDate, new Date()),
+          ),
+        )
+        .returning();
 
-    if (existing)
+      const [existing] = await tx
+        .select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.userId, userId),
+            inArray(subscriptions.status, ["pending", "active"]),
+          ),
+        )
+        .limit(1);
+
+      if (existing)
+        throw new AppError(
+          409,
+          "You already have an active or pending subscription",
+        );
+
+      const [subscription] = await tx
+        .insert(subscriptions)
+        .values({ userId, planId })
+        .returning();
+
+      const [payment] = await tx
+        .insert(payments)
+        .values({
+          subscriptionId: subscription.id,
+          userId,
+          amount: plan.price,
+          method: "mpesa",
+          checkoutRequestId,
+        })
+        .returning();
+
+      return { subscription, payment };
+    });
+  } catch (err: any) {
+    if (err.code === "23505") {
       throw new AppError(
         409,
         "You already have an active or pending subscription",
       );
-    const [subscription] = await tx
-      .insert(subscriptions)
-      .values({
-        userId,
-        planId,
-      })
-      .returning();
-
-    const [payment] = await tx
-      .insert(payments)
-      .values({
-        subscriptionId: subscription.id,
-        userId,
-        amount: plan.price,
-        method: "mpesa",
-        checkoutRequestId,
-      })
-      .returning();
-
-    return { subscription, payment };
-  });
+    }
+    throw err;
+  }
 };
 
 //Update successfull payment service
@@ -109,81 +131,72 @@ export const updateSuccessfullPaymentService = async (
 };
 
 //Failed payment service
-export const failedPaymentService = async(chackoutRequestId: string) => {
-    return await db.transaction(async(tx) => {
-        const [payment] = await tx
-        .update(payments)
-        .set({
-            status: 'failed'
-        })
-        .where(
-            and(
-                eq(payments.checkoutRequestId, chackoutRequestId),
-                eq(payments.status, 'pending')
-            )
-        )
-        .returning();
+export const failedPaymentService = async (chackoutRequestId: string) => {
+  return await db.transaction(async (tx) => {
+    const [payment] = await tx
+      .update(payments)
+      .set({
+        status: "failed",
+      })
+      .where(
+        and(
+          eq(payments.checkoutRequestId, chackoutRequestId),
+          eq(payments.status, "pending"),
+        ),
+      )
+      .returning();
 
+    if (!payment) return { processed: false as const };
 
-        if(!payment) return { processed: false as const };
+    const [subscription] = await tx
 
+      .update(subscriptions)
+      .set({
+        status: "cancelled",
+      })
+      .where(
+        and(
+          eq(subscriptions.id, payment.subscriptionId),
+          eq(subscriptions.status, "pending"),
+        ),
+      )
+      .returning();
 
+    return { processed: true as const, payment, subscription };
+  });
+};
 
-        const [subscription] = await tx
-
-        .update(subscriptions)
-        .set({
-            status: 'cancelled'
-        })
-        .where(
-            and(
-                eq(subscriptions.id, payment.subscriptionId),
-                eq(subscriptions.status, 'pending')
-            )
-        )
-        .returning();
-
-
-        return { processed: true as const, payment, subscription };
-    });
-}
-
-
-
-//Cancelled payment service 
+//Cancelled payment service
 export const cancelledPaymentServoice = async (checkoutRequestId: string) => {
-    return await db.transaction(async(tx) => {
-        const [payment] = await tx
-        .update(payments)
-        .set({
-            status: 'cancelled'
-        })
-        .where(
-            and(
-                eq(payments.checkoutRequestId, checkoutRequestId),
-                eq(payments.status, 'pending')
-            )
-        )
-        .returning();
+  return await db.transaction(async (tx) => {
+    const [payment] = await tx
+      .update(payments)
+      .set({
+        status: "cancelled",
+      })
+      .where(
+        and(
+          eq(payments.checkoutRequestId, checkoutRequestId),
+          eq(payments.status, "pending"),
+        ),
+      )
+      .returning();
 
+    if (!payment) return { processed: true as const };
 
-        if(!payment) return { processed: true as const};
+    const [subscription] = await tx
+      .update(subscriptions)
+      .set({
+        status: "cancelled",
+      })
+      .where(
+        and(
+          eq(subscriptions.id, payment.subscriptionId),
+          eq(subscriptions.status, "pending"),
+        ),
+      )
+      .returning();
 
-
-        const [subscription] = await tx
-        .update(subscriptions)
-        .set({
-            status: 'cancelled'
-        })
-        .where(
-            and(
-                eq(subscriptions.id, payment.subscriptionId),
-                eq(subscriptions.status, 'pending')
-            )
-        )
-        .returning();
-
-
-        return { processed: true as const, payment, subscription}
-    });
-}
+    return { processed: true as const, payment, subscription };
+  });
+};
