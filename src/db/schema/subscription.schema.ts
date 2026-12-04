@@ -27,9 +27,9 @@ export const subscriptions = pgTable(
     unique("subscriptions_id_user_unique").on(table.id, table.userId),
     index("subscriptions_user_idx").on(table.userId),
     index("subscriptions_status_end_idx").on(table.status, table.endDate),
-    uniqueIndex("subscriptions_one_active_per_user")
+    uniqueIndex("subscriptions_one_per_user")
       .on(table.userId)
-      .where(sql`${table.status} = 'active'`),
+      .where(sql`${table.status} in ('pending', 'active')`),
     check(
       "subscriptions_dates_valid",
       sql`${table.endDate} IS NULL OR ${table.startDate} IS NULL OR ${table.endDate} >= ${table.startDate}`,
