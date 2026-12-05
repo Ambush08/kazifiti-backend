@@ -10,6 +10,7 @@ export const createPlansService = async (data: NewPlan) => {
     const [plan] =  await db
     .insert(plans)
     .values(data)
+    .onConflictDoNothing({ target: plans.name})
     .returning({
         id: plans.id,
         name: plans.name,
@@ -17,6 +18,9 @@ export const createPlansService = async (data: NewPlan) => {
         price: plans.price,
         duration: plans.durationDays
     });
+
+
+    if(!plan) throw new AppError(409, "A plan with this name already exists");
 
 
     return plan;
