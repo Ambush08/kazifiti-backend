@@ -5,6 +5,7 @@ import registerSchema, { forgotPasswordSchema, loginSchema, resetPasswordSchema 
 import { registerCompanySchema } from "../validators/company/createCompany.schema.js";
 import { registerEmployer } from "../controllers/employers/employer.controler.js";
 import { uploadLogo } from "../middlewares/multer.js";
+import getAccessToken from "../middlewares/accessToken.js";
 
 const router = Router();
 
@@ -18,7 +19,7 @@ router.get('/verify-email', verifyEmailHandler);
 
 
 //Login user route
-router.post('/login', validate(loginSchema), LoginUser);
+router.post('/login', validate(loginSchema), getAccessToken, LoginUser);
 
 
 //Refresh token 
