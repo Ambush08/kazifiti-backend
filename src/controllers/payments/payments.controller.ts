@@ -75,7 +75,11 @@ export const initLipaNaMpesa = async (req: RequestPayment, res: Response) => {
       const data = response.data;
 
       //Validate response code
-      if (data.ResponseCode !== "0") {
+      if (
+        data.ResponseCode !== undefined &&
+        data.ResponseCode !== "0" &&
+        data?.ResponseDescription
+      ) {
         req.log.error(
           { paymentId: payment.id, desc: data.ResponseDescription },
           "Daraja rejected STK push",
@@ -84,6 +88,15 @@ export const initLipaNaMpesa = async (req: RequestPayment, res: Response) => {
         await paymentService.abandonPaymentService(payment.id);
 
         throw new AppError(502, "Unable to start payment. Please try again.");
+      }
+
+      if (data.ResponseCode !== "0") {
+        return res.status(202).json({
+          status: "uncertain",
+          paymentId: payment.id,
+          message:
+            "We couldn't confirm the payment prompt was sent. Check your phone and M-Pesa messages before trying again.",
+        });
       }
 
       //Check for missing checkout request id
@@ -139,7 +152,10 @@ export const handleMpesaCallback = async (
   res: Response,
 ) => {
   try {
-    req.log.info({ data: req.body.Body?.stkCallback.CheckoutRequestID }, "Mpesa callback body");
+    req.log.info(
+      { data: req.body.Body?.stkCallback?.CheckoutRequestID },
+      "Mpesa callback body",
+    );
 
     const data = req.body;
 
