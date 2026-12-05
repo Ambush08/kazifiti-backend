@@ -43,7 +43,7 @@ export const initLipaNaMpesa = async (req: RequestPayment, res: Response) => {
       `${env.businessShortcode}${env.mpesaPasskey}${timeStamp}`,
     ).toString("base64");
 
-    const callbackUrl = `${env.mpesaCallbackUrl}/api/v1/payments/callback`;
+    const callbackUrl = env.mpesaCallbackUrl;
 
     const payload = {
       BusinessShortCode: env.businessShortcode,
@@ -74,12 +74,38 @@ export const initLipaNaMpesa = async (req: RequestPayment, res: Response) => {
 
       const data = response.data;
 
-      if (data.ResponseCode === "0" && data.CheckoutRequestID) {
-        await paymentService.attachCheckOutRequestIdService(
-          payment.id,
-          data.CheckoutRequestID,
+      //Validate response code
+      if (data.ResponseCode !== "0") {
+        req.log.error(
+          { paymentId: payment.id, desc: data.ResponseDescription },
+          "Daraja rejected STK push",
         );
+
+        await paymentService.abandonPaymentService(payment.id);
+
+        throw new AppError(502, "Unable to start payment. Please try again.");
       }
+
+      //Check for missing checkout request id
+      if (!data.CheckoutRequestID) {
+        req.log.error(
+          { paymentId: payment.id, merchantRequestId: data.MerchantRequestID },
+          "Missing_checkout_request_id",
+        );
+
+        return res.status(202).json({
+          status: "uncertain",
+          paymentId: payment.id,
+          message:
+            "We couldn't confirm the payment prompt was sent. Check your phone before trying again.",
+        });
+      }
+
+      //Update checkout request id in payments tables
+      await paymentService.attachCheckOutRequestIdService(
+        payment.id,
+        data.CheckoutRequestID,
+      );
     } catch (error) {
       if (axios.isAxiosError(error)) {
         req.log.error(
@@ -113,7 +139,7 @@ export const handleMpesaCallback = async (
   res: Response,
 ) => {
   try {
-    req.log.info({ data: req.body }, "Mpesa callback body");
+    req.log.info({ data: req.body.Body?.stkCallback.CheckoutRequestID }, "Mpesa callback body");
 
     const data = req.body;
 
@@ -151,7 +177,10 @@ export const handleMpesaCallback = async (
       });
 
       if (!result.processed) {
-        await paymentService.backFillReceiptService(checkoutRequestId, String(receipt));
+        await paymentService.backFillReceiptService(
+          checkoutRequestId,
+          String(receipt),
+        );
       }
     } else if (callbackData.ResultCode === 1032) {
       req.log.info({ checkoutRequestId }, "Cancelled callback");
@@ -172,7 +201,7 @@ export const handleMpesaCallback = async (
     req.log.error({ err: error }, "Mpesa callback processing failed");
 
     return res.status(500).json({
-      message: 'Mpesa payment failed'
+      message: "Mpesa payment failed",
     });
   }
 };

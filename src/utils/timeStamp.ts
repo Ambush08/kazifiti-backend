@@ -1,25 +1,19 @@
-
-
 const getTimestamp = () => {
-  const dateString = new Date().toLocaleString("en-us", {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Nairobi",
-  });
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
 
-  const date = new Date(dateString);
+  const field = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
 
-  const year = String(date.getFullYear());
-
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-
-  const day = String(date.getDate()).padStart(2, "0");
-
-  const hours = String(date.getHours()).padStart(2, "0");
-
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-
-  const seconds = String(date.getSeconds()).padStart(2, "0");
-
-  return `${year}${month}${day}${hours}${minutes}${seconds}`;
+  return `${field("year")}${field("month")}${field("day")}${field("hour")}${field("minute")}${field("second")}`;
 };
 
 export default getTimestamp;

@@ -2,23 +2,28 @@ import db from "../../db/index.js";
 import { payments } from "../../db/schema/payments.schema.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { subscriptions } from "../../db/schema/subscription.schema.js";
-import { getPlanByIdService } from "../plans/plans.service.js";
 import { AppError } from "../../errors/AppError.js";
+import { plans } from "../../db/schema/plans.schema.js";
 
 type CompletePayment = {
   checkoutRequestId: string;
   transactionReference?: string;
   paidAmount?: number;
+  //planId: string    GET THE PRICE FROM THE DB
 };
 
 //Create payment service
 export const startPaymentService = async (userId: string, planId: string) => {
-  const plan = await getPlanByIdService(planId);
-
-  if (!plan) throw new AppError(404, "Plan not found");
-
   try {
     return await db.transaction(async (tx) => {
+      const [plan] = await tx
+        .select({ id: plans.id, price: plans.price })
+        .from(plans)
+        .where(eq(plans.id, planId))
+        .limit(1);
+
+      if (!plan) throw new AppError(404, "Plan not found");
+
       await tx
         .update(subscriptions)
         .set({
@@ -94,7 +99,7 @@ export const updateSuccessfullPaymentService = async (
         and(
           eq(payments.checkoutRequestId, data.checkoutRequestId),
           eq(payments.status, "pending"),
-           data.paidAmount !== undefined
+          data.paidAmount !== undefined
             ? eq(payments.amount, data.paidAmount)
             : undefined,
         ),
@@ -130,18 +135,19 @@ export const updateSuccessfullPaymentService = async (
 //Update successful payment by checkout request id from mpesa query
 export const updatePaymentService = async (
   checkoutRequestId: string,
+  //planId: string    GET THE PRICE FROM THE DB)
 ) => {
   return await db.transaction(async (tx) => {
     const [payment] = await tx
       .update(payments)
       .set({
-        status: 'successful',
+        status: "successful",
         paidAt: new Date(),
       })
       .where(
         and(
           eq(payments.checkoutRequestId, checkoutRequestId),
-          eq(payments.status, 'pending')
+          eq(payments.status, "pending"),
         ),
       )
       .returning();
@@ -151,19 +157,20 @@ export const updatePaymentService = async (
     const startDate = new Date();
     const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const [subscription] = await tx.update(subscriptions).set({
-      status: "active",
-      startDate,
-      endDate
-    })
-    .where(
+    const [subscription] = await tx
+      .update(subscriptions)
+      .set({
+        status: "active",
+        startDate,
+        endDate,
+      })
+      .where(
         and(
-            eq(subscriptions.id, payment.subscriptionId),
-            eq(subscriptions.status, 'pending')
-        )
-    )
-    .returning();
-
+          eq(subscriptions.id, payment.subscriptionId),
+          eq(subscriptions.status, "pending"),
+        ),
+      )
+      .returning();
 
     return { payment, subscription };
   });
@@ -254,7 +261,10 @@ export const attachCheckOutRequestIdService = async (
 };
 
 //Abandon payment service
-export const abandonPaymentService = async (paymentId: string, checkoutRequestId?: string) => {
+export const abandonPaymentService = async (
+  paymentId: string,
+  checkoutRequestId?: string,
+) => {
   await db.transaction(async (tx) => {
     const [payment] = await tx
       .update(payments)
@@ -263,11 +273,13 @@ export const abandonPaymentService = async (paymentId: string, checkoutRequestId
       })
       .where(
         and(
-            eq(payments.id, paymentId), 
-            eq(payments.status, "pending"),
-            checkoutRequestId ? eq(payments.checkoutRequestId, checkoutRequestId) : undefined
-        )
-    )
+          eq(payments.id, paymentId),
+          eq(payments.status, "pending"),
+          checkoutRequestId
+            ? eq(payments.checkoutRequestId, checkoutRequestId)
+            : undefined,
+        ),
+      )
       .returning();
 
     if (!payment) return;
@@ -295,7 +307,7 @@ export const getPaymentByIdService = async (
   userId: string,
 ) => {
   const payment = await db.query.payments.findFirst({
-    where: and(eq(payments.userId, paymentId), eq(payments.userId, userId)),
+    where: and(eq(payments.id, paymentId), eq(payments.userId, userId)),
   });
 
   if (!payment) throw new AppError(404, "Payment not found");
@@ -303,23 +315,25 @@ export const getPaymentByIdService = async (
   return payment;
 };
 
-
-
 //Fill the trnsaction reference number when callback arrives
-export const backFillReceiptService = async (checkoutId: string, receipt: string) => {
-    const [payment] = await db
+export const backFillReceiptService = async (
+  checkoutId: string,
+  receipt: string,
+) => {
+  const [payment] = await db
     .update(payments)
     .set({
-        transactionReference: receipt
+      transactionReference: receipt,
     })
     .where(
-        eq(payments.checkoutRequestId, checkoutId)
+      and(
+        eq(payments.checkoutRequestId, checkoutId),
+        eq(payments.status, "successful"),
+      ),
     )
     .returning();
 
+  if (!payment) return { procesed: true as const };
 
-    if(!payment) return { procesed: true as const};
-
-
-    return payment;
-}
+  return payment;
+};
