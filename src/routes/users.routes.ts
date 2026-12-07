@@ -6,6 +6,7 @@ import { registerCompanySchema } from "../validators/company/createCompany.schem
 import { registerEmployer } from "../controllers/employers/employer.controler.js";
 import { uploadLogo } from "../middlewares/multer.js";
 
+
 const router = Router();
 
 

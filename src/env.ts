@@ -19,20 +19,23 @@ const schema = z.object({
   MPESA_PASSKEY: z.string().min(1),
   BUSINESS_SHORTCODE: z.string().min(1),
   RESEND_API_KEY: z.string().min(1),
-  NGROK_AUTHTOKEN: z.string().optional(), // development only
   LOG_LEVEL: z.string().min(1),
   CLOUDINARY_API_KEY: z.string().min(1),
   CLOUDINARY_API_SECRET: z.string().min(1),
+  MPESA_OAUTH_URL: z.string().min(1),
+  MPESA_STK_PUSH_URL: z.string().min(1),
+  MPESA_CALLBACKURL: z.string().min(1),
+  MPESA_QUERY_URL: z.string().min(1),
 });
 
-const parsed = schema.safeParse(process.env);
+const result = schema.safeParse(process.env);
 
-if (!parsed.success) {
-  console.error("Invalid environment variables:", parsed.error.flatten().fieldErrors);
+if (!result.success) {
+  console.error("Invalid environment variables:", result.error.flatten().fieldErrors);
   process.exit(1);
 }
 
-const variable = parsed.data;
+const variable = result.data;
 
 
 const env = {
@@ -50,10 +53,13 @@ const env = {
     mpesaPasskey: variable.MPESA_PASSKEY,
     businessShortcode: variable.BUSINESS_SHORTCODE,
     resendApi:variable.RESEND_API_KEY,
-    ngrokAuthToken: variable.NGROK_AUTHTOKEN,
     logLevel: variable.LOG_LEVEL,
     cloudinaryApiKey: variable.CLOUDINARY_API_KEY,
     cloudinaryApiSecret: variable.CLOUDINARY_API_SECRET,
+    mpesaOAuthUrl: variable.MPESA_OAUTH_URL,
+    mpesaStkPushUrl: variable.MPESA_STK_PUSH_URL,
+    mpesaCallbackUrl: variable.MPESA_CALLBACKURL,
+    queryUrl: variable.MPESA_QUERY_URL
 };
 
 

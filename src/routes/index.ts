@@ -5,6 +5,7 @@ import jobRouter from './job.routes.js';
 import savedJobsRouter from './saveJobs.routes.js';
 import applicationsRouter from './applications.routes.js';
 import plansRouter from './plans.routes.js';
+import paymentsRouter from './payments.routes.js'
 
 
 export const apiRouter = Router();
@@ -30,6 +31,10 @@ apiRouter.use('/api/v1/applications', applicationsRouter);
 
 //Plans routes
 apiRouter.use('/api/v1/plans', plansRouter);
+
+
+//Payment routes
+apiRouter.use('/api/v1/payments', paymentsRouter);
 
 
 export default apiRouter;
