@@ -76,8 +76,36 @@ export const getJobs = async (req: Request, res: Response) => {
       });
     }
 
-    const { page, pageSize } = result.data;
-    const data = await jobServices.getJobsService(page, pageSize);
+    const {
+      page,
+      pageSize,
+      categoryId,
+      search,
+      salaryMax,
+      salaryMin,
+      workplace,
+      jobType,
+      experienceLevel,
+      sortBy,
+      sortOrder,
+      status,
+      approvalStatus
+    } = result.data;
+
+    const filters = {
+      categoryId,
+      search,
+      salaryMax,
+      salaryMin,
+      workplace,
+      jobType,
+      experienceLevel,
+      sortBy,
+      sortOrder, 
+      status,
+      approvalStatus
+    };
+    const data = await jobServices.getJobsService(page, pageSize, filters);
 
     req.log.info({ reason: "fetch_jobs" });
 
@@ -109,7 +137,7 @@ export const getJobPost = async (req: RequestAuth, res: Response) => {
     });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    
+
     req.log.error({ err: error }, "Failed to get job post");
 
     throw new AppError(500, "Internal server error");
@@ -174,29 +202,29 @@ export const updateJob = async (req: RequestEmployer, res: Response) => {
   }
 };
 
-
-
-//Delete job post 
+//Delete job post
 export const deleteJob = async (req: RequestEmployer, res: Response) => {
-    try {
-        const id = req.params.id as string;
+  try {
+    const id = req.params.id as string;
 
-        if(!id) throw new AppError(400, 'Missing job id');
+    if (!id) throw new AppError(400, "Missing job id");
 
-        const deletedJob = await jobServices.deleteJobServce(id, req.companyId as string);
+    const deletedJob = await jobServices.deleteJobServce(
+      id,
+      req.companyId as string,
+    );
 
-        req.log.info({ reason: 'job_deleted'}, 'Job deletd successfully');
+    req.log.info({ reason: "job_deleted" }, "Job deletd successfully");
 
-        return res.status(200).json({
-            message: 'Job deleted successfully',
-            job: deletedJob
-        });
+    return res.status(200).json({
+      message: "Job deleted successfully",
+      job: deletedJob,
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
 
-    } catch (error) {
-        if (error instanceof AppError) throw error;
+    req.log.error({ err: error }, "Failed to delete job");
 
-        req.log.error({ err: error}, 'Failed to delete job');
-
-        throw new AppError(500, 'Internal server error')
-    }
-}
+    throw new AppError(500, "Internal server error");
+  }
+};
