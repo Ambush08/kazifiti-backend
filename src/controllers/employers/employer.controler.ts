@@ -123,3 +123,6 @@ export const registerEmployer = async (req: Request, res: Response) => {
     }
   }
 };
+
+
+//Get my jobs

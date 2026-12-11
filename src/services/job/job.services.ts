@@ -1,6 +1,6 @@
 import db from "../../db/index.js";
 import { jobs, type Job, type NewJob } from "../../db/schema/jobs.schema.js";
-import { eq, and, desc, count, gte, lte, or, ilike, asc } from "drizzle-orm";
+import { eq, and, desc, count, gte, lte, or, ilike, asc, exists } from "drizzle-orm";
 import { AppError } from "../../errors/AppError.js";
 import { companies } from "../../db/schema/company.schema.js";
 
@@ -21,7 +21,6 @@ type JobFilters = {
   sortBy: "title" | 'createdAt';
   sortOrder: "asc" | "desc";
   status: "open" | "closed";
-  approvalStatus: "Pending" | "Approved" | "Rejected"
 };
 
 
@@ -55,7 +54,7 @@ export const getJobsService = async ( page = 1, pageSize = 10, filters: JobFilte
 
   const sortColumn = filters.sortBy === 'title' ? jobs.title : jobs.createdAt;
 
-  const sortDirection = filters.sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn);
+  const sortDirection = filters.sortOrder === 'asc' ? [asc(sortColumn), asc(jobs.id)] : [desc(sortColumn), desc(jobs.id)];
 
   //Category
   if(filters.categoryId){
@@ -97,18 +96,24 @@ export const getJobsService = async ( page = 1, pageSize = 10, filters: JobFilte
   }
 
 
-  //Approval status
-  if(filters.approvalStatus){
-    conditions.push(eq(jobs.approvalStatus, filters.approvalStatus as typeof jobs.approvalStatus.enumValues[number]))
-  }
-
   //Search jobs by title, location and company name
   if(filters.search){
+    const searchTerm = `%${filters.search.trim()}%`
     conditions.push(
         or(
             ilike(jobs.title, `%${filters.search}%`),
             ilike(jobs.location, `%${filters.search}%`),
-            ilike(companies.name, `%${filters.search}%`)
+            exists(
+              db
+              .select({ id: companies.id})
+              .from(companies)
+              .where(
+                and(
+                  eq(companies.id, jobs.companyId),
+                  ilike(companies.name, searchTerm)
+                )
+              )
+            )
         )!
     )
   }
@@ -133,7 +138,6 @@ export const getJobsService = async ( page = 1, pageSize = 10, filters: JobFilte
             category: {
                 columns: { id: true, name: true, slug: true}
             },
-            applications: true
         }
     }),
     db.select({ total: count() }).from(jobs).where(validJobs),
