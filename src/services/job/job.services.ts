@@ -1,10 +1,29 @@
 import db from "../../db/index.js";
 import { jobs, type Job, type NewJob } from "../../db/schema/jobs.schema.js";
-import { eq, and, desc, count } from "drizzle-orm";
+import { eq, and, desc, count, gte, lte, or, ilike, asc } from "drizzle-orm";
 import { AppError } from "../../errors/AppError.js";
+import { companies } from "../../db/schema/company.schema.js";
+
+
 
 
 type UpdateJobFields = Pick< Job, 'categoryId' | 'description' | 'experienceLevel' | 'jobType' | 'location' | 'responsibilities' | 'salaryMax' | 'salaryMin' | 'skills' | 'status' | 'title' | 'workplace'>
+
+
+type JobFilters = {
+  categoryId?: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  experienceLevel?: "junior" | "mid" | "senior";
+  workplace?: "on-site" | "remote" | "hybrid";
+  jobType?: "contract" | "full-time" | "internship" | "part-time";
+  search?: string;
+  sortBy: "title" | 'createdAt';
+  sortOrder: "asc" | "desc";
+  status: "open" | "closed";
+  approvalStatus: "Pending" | "Approved" | "Rejected"
+};
+
 
 export const createJobService = async (data: NewJob) => {
   const [job] = await db.insert(jobs).values(data).returning({
@@ -28,13 +47,75 @@ export const createJobService = async (data: NewJob) => {
 };
 
 //Get job posts service
-export const getJobsService = async ( page = 1, pageSize = 10) => {
+export const getJobsService = async ( page = 1, pageSize = 10, filters: JobFilters) => {
   const limit = Math.min(Math.max(pageSize, 1), 50);
   const offset = (Math.max(page, 1) - 1) * limit;
 
+  const conditions = [eq(jobs.approvalStatus, "Approved"),]
+
+  const sortColumn = filters.sortBy === 'title' ? jobs.title : jobs.createdAt;
+
+  const sortDirection = filters.sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn);
+
+  //Category
+  if(filters.categoryId){
+    conditions.push(eq(jobs.categoryId, filters.categoryId))
+  }
+
+
+  //Salary min
+  if(filters.salaryMin !== undefined){
+    conditions.push(gte(jobs.salaryMax, filters.salaryMin))
+  }
+
+  //Salary max
+  if(filters.salaryMax !== undefined){
+    conditions.push(lte(jobs.salaryMin, filters.salaryMax))
+  }
+
+
+  //Workplace
+  if(filters.workplace){
+    conditions.push(eq(jobs.workplace, filters.workplace as typeof jobs.workplace.enumValues[number]))
+  }
+
+  //Experience level
+  if(filters.experienceLevel){
+    conditions.push(eq(jobs.experienceLevel, filters.experienceLevel as typeof jobs.experienceLevel.enumValues[number]))
+  }
+
+
+  //Job type
+  if(filters.jobType){
+    conditions.push(eq(jobs.jobType, filters.jobType as typeof jobs.jobType.enumValues[number]))
+  }
+
+
+  //Status
+  if(filters.status){
+    conditions.push(eq(jobs.status, filters.status as typeof jobs.status.enumValues[number]))
+  }
+
+
+  //Approval status
+  if(filters.approvalStatus){
+    conditions.push(eq(jobs.approvalStatus, filters.approvalStatus as typeof jobs.approvalStatus.enumValues[number]))
+  }
+
+  //Search jobs by title, location and company name
+  if(filters.search){
+    conditions.push(
+        or(
+            ilike(jobs.title, `%${filters.search}%`),
+            ilike(jobs.location, `%${filters.search}%`),
+            ilike(companies.name, `%${filters.search}%`)
+        )!
+    )
+  }
+
   const validJobs = and(
-    eq(jobs.approvalStatus, "Approved"),
-    eq(jobs.status, "open"),
+    ...conditions
+    //eq(jobs.status, "open"),
   );
 
 
@@ -43,12 +124,16 @@ export const getJobsService = async ( page = 1, pageSize = 10) => {
         where: validJobs,
         limit,
         offset,
-        orderBy: [desc(jobs.createdAt), desc(jobs.id)],
+        orderBy: sortDirection,
         columns: { description: false, skills: false, responsibilities: false},
         with: {
             company: {
                 columns: { id: true, name: true, logo: true}
-            }
+            },
+            category: {
+                columns: { id: true, name: true, slug: true}
+            },
+            applications: true
         }
     }),
     db.select({ total: count() }).from(jobs).where(validJobs),
@@ -76,7 +161,11 @@ export const getJobService = async (id: string) => {
         with: {
             company: {
                 columns: { id: true, name: true, logo:  true, websiteUrl: true}
-            }
+            },
+            category: { 
+                columns: { id: true, name: true, slug: true}
+            },
+            applications: true
         }
     })
     

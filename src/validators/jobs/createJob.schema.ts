@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { approvalStatus } from "../../db/schema/enums.js";
 
 export const jsonArray = z.preprocess(
   (value) => {
@@ -6,7 +7,7 @@ export const jsonArray = z.preprocess(
     try {
       return JSON.parse(value);
     } catch {
-      return value; 
+      return value;
     }
   },
   z
@@ -54,6 +55,32 @@ export const jobSchema = z.object({
 export const jobListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
+  sortBy: z.enum(["createdAt", "title"]).default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  categoryId: z.uuid().optional(),
+  salaryMin: salary.optional(),
+  salaryMax: salary.optional(),
+  workplace: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["on-site", "remote", "hybrid"]).optional(),
+  ),
+  experienceLevel: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["junior", "mid", "senior"]).optional(),
+  ),
+  jobType: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["contract", "full-time", "internship", "part-time"]).optional(),
+  ),
+  search: z.string().trim().optional(),
+  status: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["open", "closed"]).default('open'),
+  ),
+  approvalStatus: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["Pending", "Approved", "Rejected"]).default('Approved')
+  ),
 });
 
 const updateJob = z

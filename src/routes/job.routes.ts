@@ -23,7 +23,7 @@ router.get('/job/:id', authenticate, getJobPost);
 
 
 //Update job route
-router.put('/update/:id', authenticate, employerAuth, validate(updateJobSchema), updateJob);
+router.patch('/update/:id', authenticate, employerAuth, validate(updateJobSchema), updateJob);
 
 
 
