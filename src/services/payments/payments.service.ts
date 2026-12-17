@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { subscriptions } from "../../db/schema/subscription.schema.js";
 import { AppError } from "../../errors/AppError.js";
 import { plans } from "../../db/schema/plans.schema.js";
+import { users } from "../../db/schema/users.schema.js";
 
 type CompletePayment = {
   checkoutRequestId: string;
@@ -128,7 +129,18 @@ export const updateSuccessfullPaymentService = async (
       )
       .returning();
 
-    return { processed: true as const, payment, subscription };
+      const [user] = await tx
+      .update(users)
+      .set({
+        accountType: 'premium'
+      })
+      .where(
+        eq(users.id, payment.userId)
+      )
+      .returning();
+
+
+    return { processed: true as const, payment, subscription, user };
   });
 };
 

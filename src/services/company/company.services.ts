@@ -107,3 +107,6 @@ export const registerRecruiterService = async (userData: NewUser, company: NewCo
         return { user, company: org}
     });
 }
+
+
+//Company jobs services

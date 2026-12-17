@@ -4,6 +4,7 @@ import { authenticate } from "../middlewares/authenticate.js";
 import requireUserRole from "../middlewares/requireUserRole.js";
 import employerAuth from "../middlewares/employerAuth.js";
 import { uploadDocs } from "../middlewares/multer.js";
+import { requirePremium } from "../middlewares/requirePremium.js";
 
 
 
@@ -20,7 +21,7 @@ router.post('/apply/:jobId', authenticate, requireUserRole, uploadDocs.fields([
 
 
 //Get user applications route
-router.get('/my-applications', authenticate, requireUserRole, applicationsController.getUserApplications);
+router.get('/my-applications', authenticate, requirePremium, requireUserRole, applicationsController.getUserApplications);
 
 
 
