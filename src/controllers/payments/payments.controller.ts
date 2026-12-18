@@ -7,6 +7,7 @@ import getTimestamp from "../../utils/timeStamp.js";
 import env from "../../env.js";
 import { getPlanByIdService } from "../../services/plans/plans.service.js";
 import { z } from "zod";
+import { logger } from "../../utils/logger.js";
 
 const paymentIdParams = z.object({ paymentId: z.uuid() });
 
@@ -152,12 +153,13 @@ export const handleMpesaCallback = async (
   res: Response,
 ) => {
   try {
-    req.log.info(
-      { data: req.body.Body?.stkCallback?.CheckoutRequestID },
-      "Mpesa callback body",
-    );
-
     const data = req.body;
+    
+    const mask = (id: string) => `${id.slice(0, 8)}…${id.slice(-4)}`;
+    req.log.info(
+      { checkoutRef: mask(data.checkoutRequestId) },
+      "Mpesa callback received",
+    );
 
     const callbackData = data.Body?.stkCallback;
 
@@ -167,6 +169,17 @@ export const handleMpesaCallback = async (
     }
 
     const checkoutRequestId = callbackData.CheckoutRequestID;
+
+    //Check if payment with checkout request id exisits in db
+    const payment =
+      await paymentService.getPaymentByCheckoutRequestId(checkoutRequestId);
+
+    if (!payment) throw new AppError(404, "Payment not found");
+
+    //Check for payment status that it is indeed pending
+    if (payment.status !== "pending" && payment.status !== "successful") {
+      return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+    }
 
     if (callbackData.ResultCode === 0) {
       const items: { Name: string; Value?: string | number }[] =
@@ -186,18 +199,12 @@ export const handleMpesaCallback = async (
         });
       }
 
-      const result = await paymentService.updateSuccessfullPaymentService({
+      await paymentService.settleSuccessfulPaymentService({
         checkoutRequestId,
         transactionReference: String(receipt),
         paidAmount: amount,
+        userId: req.user?.userId,
       });
-
-      if (!result.processed) {
-        await paymentService.backFillReceiptService(
-          checkoutRequestId,
-          String(receipt),
-        );
-      }
     } else if (callbackData.ResultCode === 1032) {
       req.log.info({ checkoutRequestId }, "Cancelled callback");
       await paymentService.cancelledPaymentService(checkoutRequestId);
@@ -211,14 +218,27 @@ export const handleMpesaCallback = async (
       code: callbackData.ResultCode,
       message: callbackData.ResultDesc,
     });
-  } catch (error) {
+  } catch (error: any) {
     if (error instanceof AppError) throw error;
+
+    const data = req.body.Body?.stkCallback;
+
+    const pg = error.cause ?? error;
+    logger.error(
+      {
+        checkoutRequestId: data.checkoutRequestId,
+        code: pg.code,
+        message: pg.message,
+        detail: pg.detail,
+        constraint: pg.constraint,
+        column: pg.column,
+      },
+      "Mpesa callback processing failed",
+    );
 
     req.log.error({ err: error }, "Mpesa callback processing failed");
 
-    return res.status(500).json({
-      message: "Mpesa payment failed",
-    });
+    return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
   }
 };
 
@@ -290,7 +310,10 @@ export const mpesaQueryHandler = async (req: RequestPayment, res: Response) => {
       );
 
       if (code === "0") {
-        await paymentService.updatePaymentService(checkoutRequestId);
+        await paymentService.settleSuccessfulPaymentService({
+          checkoutRequestId,
+          userId: req.user?.userId,
+        });
         status = "successful";
       } else if (code === "1032") {
         await paymentService.cancelledPaymentService(checkoutRequestId);
