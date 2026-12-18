@@ -7,6 +7,7 @@ import getTimestamp from "../../utils/timeStamp.js";
 import env from "../../env.js";
 import { getPlanByIdService } from "../../services/plans/plans.service.js";
 import { z } from "zod";
+import { logger } from "../../utils/logger.js";
 
 const paymentIdParams = z.object({ paymentId: z.uuid() });
 
@@ -168,6 +169,15 @@ export const handleMpesaCallback = async (
 
     const checkoutRequestId = callbackData.CheckoutRequestID;
 
+    //Check if payment with checkout request id exisits in db
+    const payment = await paymentService.getPaymentByCheckoutRequestId(checkoutRequestId);
+
+    if(!payment) throw new AppError(404, 'Payment not found');
+
+
+    //Check for payment status that it is indeed pending
+    if(payment.status !== 'pending') return;
+
     if (callbackData.ResultCode === 0) {
       const items: { Name: string; Value?: string | number }[] =
         callbackData.CallbackMetadata?.Item ?? [];
@@ -186,7 +196,7 @@ export const handleMpesaCallback = async (
         });
       }
 
-      const result = await paymentService.settleSuccessfulPaymentService({
+      await paymentService.settleSuccessfulPaymentService({
         checkoutRequestId,
         transactionReference: String(receipt),
         paidAmount: amount,
@@ -206,14 +216,27 @@ export const handleMpesaCallback = async (
       code: callbackData.ResultCode,
       message: callbackData.ResultDesc,
     });
-  } catch (error) {
+  } catch (error: any) {
     if (error instanceof AppError) throw error;
+
+    const data = req.body.Body?.stkCallback;
+
+    const pg = error.cause ?? error;
+    logger.error(
+      {
+        checkoutRequestId: data.checkoutRequestId,
+        code: pg.code,
+        message: pg.message,
+        detail: pg.detail,
+        constraint: pg.constraint,
+        column: pg.column,
+      },
+      "Mpesa callback processing failed",
+    );
 
     req.log.error({ err: error }, "Mpesa callback processing failed");
 
-    return res.status(500).json({
-      message: "Mpesa payment failed",
-    });
+    return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
   }
 };
 

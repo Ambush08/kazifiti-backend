@@ -11,7 +11,6 @@ type CompletePayment = {
   checkoutRequestId: string;
   transactionReference?: string;
   paidAmount?: number;
-  //planId: string    GET THE PRICE FROM THE DB
 };
 
 type SuccessfulPaymentData = {
@@ -107,7 +106,7 @@ export const startPaymentService = async (userId: string, planId: string) => {
 //Settle sccessful payment from callback or query
 export const settleSuccessfulPaymentService = async (data: SuccessfulPaymentData) => {
   const now = new Date();
-  await db.transaction(async (tx) => {
+  return await db.transaction(async (tx) => {
     const [payment] = await tx
       .select()
       .from(payments)
@@ -115,16 +114,24 @@ export const settleSuccessfulPaymentService = async (data: SuccessfulPaymentData
       .for("update")
       .limit(1);
 
-    if (!payment) return { processed: false as const, reason: "not_found" };
+    //Payment not found
+    if (!payment) return { processed: false as const, paymentStatus: null, reason: "not_found" };
 
+    //User mismatch
     if (data.userId && payment.userId !== data.userId)
       throw new AppError(403, "Forbidden");
 
+    //Payment mismatch
     if (
       data.paidAmount !== undefined &&
       Number(payment.amount) !== data.paidAmount
     ) {
-      return { processed: false as const, reason: "amount_mismatch" };
+      return { processed: false as const, paymentStaus: payment.status, reason: "amount_mismatch" };
+    }
+
+    //Invalid payment status
+    if(payment.status !== 'pending' && payment.status !== 'successful'){
+      return { processed: false, paymentStatus: payment.status, reason: 'Invalid_payment_status'}
     }
 
     //Mark successful payment or backfill receipt from the callback
@@ -204,6 +211,7 @@ export const settleSuccessfulPaymentService = async (data: SuccessfulPaymentData
 
     return {
       processed: true as const,
+      paymentStatus: 'successful',
       eligible,
       paymentId: payment.id,
       subscriptionId: row.subscription.id
@@ -505,3 +513,19 @@ export const getActiveSubscriptionService = async (userId: string) => {
 
   return subsciription;
 };
+
+
+//Get payment by checkout request id
+export const getPaymentByCheckoutRequestId = async(checkoutRequestId: string) => {
+  const [payment] = await db
+  .select()
+  .from(payments)
+  .where(
+    eq(payments.checkoutRequestId, checkoutRequestId)
+  )
+  .limit(1);
+
+  if(!payment) throw new AppError(404, 'Payment not found.')
+
+  return payment;
+}
