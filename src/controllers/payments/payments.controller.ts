@@ -153,12 +153,13 @@ export const handleMpesaCallback = async (
   res: Response,
 ) => {
   try {
-    req.log.info(
-      { data: req.body.Body?.stkCallback?.CheckoutRequestID },
-      "Mpesa callback body",
-    );
-
     const data = req.body;
+    
+    const mask = (id: string) => `${id.slice(0, 8)}…${id.slice(-4)}`;
+    req.log.info(
+      { checkoutRef: mask(data.checkoutRequestId) },
+      "Mpesa callback received",
+    );
 
     const callbackData = data.Body?.stkCallback;
 
@@ -170,13 +171,15 @@ export const handleMpesaCallback = async (
     const checkoutRequestId = callbackData.CheckoutRequestID;
 
     //Check if payment with checkout request id exisits in db
-    const payment = await paymentService.getPaymentByCheckoutRequestId(checkoutRequestId);
+    const payment =
+      await paymentService.getPaymentByCheckoutRequestId(checkoutRequestId);
 
-    if(!payment) throw new AppError(404, 'Payment not found');
-
+    if (!payment) throw new AppError(404, "Payment not found");
 
     //Check for payment status that it is indeed pending
-    if(payment.status !== 'pending') return;
+    if (payment.status !== "pending" && payment.status !== "successful") {
+      return res.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+    }
 
     if (callbackData.ResultCode === 0) {
       const items: { Name: string; Value?: string | number }[] =
@@ -200,9 +203,8 @@ export const handleMpesaCallback = async (
         checkoutRequestId,
         transactionReference: String(receipt),
         paidAmount: amount,
-        userId: req.user?.userId
+        userId: req.user?.userId,
       });
-
     } else if (callbackData.ResultCode === 1032) {
       req.log.info({ checkoutRequestId }, "Cancelled callback");
       await paymentService.cancelledPaymentService(checkoutRequestId);
@@ -310,7 +312,7 @@ export const mpesaQueryHandler = async (req: RequestPayment, res: Response) => {
       if (code === "0") {
         await paymentService.settleSuccessfulPaymentService({
           checkoutRequestId,
-          userId: req.user?.userId
+          userId: req.user?.userId,
         });
         status = "successful";
       } else if (code === "1032") {
