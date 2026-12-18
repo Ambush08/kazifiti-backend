@@ -186,18 +186,13 @@ export const handleMpesaCallback = async (
         });
       }
 
-      const result = await paymentService.updateSuccessfullPaymentService({
+      const result = await paymentService.settleSuccessfulPaymentService({
         checkoutRequestId,
         transactionReference: String(receipt),
         paidAmount: amount,
+        userId: req.user?.userId
       });
 
-      if (!result.processed) {
-        await paymentService.backFillReceiptService(
-          checkoutRequestId,
-          String(receipt),
-        );
-      }
     } else if (callbackData.ResultCode === 1032) {
       req.log.info({ checkoutRequestId }, "Cancelled callback");
       await paymentService.cancelledPaymentService(checkoutRequestId);
@@ -290,7 +285,10 @@ export const mpesaQueryHandler = async (req: RequestPayment, res: Response) => {
       );
 
       if (code === "0") {
-        await paymentService.updatePaymentService(checkoutRequestId);
+        await paymentService.settleSuccessfulPaymentService({
+          checkoutRequestId,
+          userId: req.user?.userId
+        });
         status = "successful";
       } else if (code === "1032") {
         await paymentService.cancelledPaymentService(checkoutRequestId);

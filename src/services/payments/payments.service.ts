@@ -6,11 +6,19 @@ import { AppError } from "../../errors/AppError.js";
 import { plans } from "../../db/schema/plans.schema.js";
 import { users } from "../../db/schema/users.schema.js";
 
+
 type CompletePayment = {
   checkoutRequestId: string;
   transactionReference?: string;
   paidAmount?: number;
   //planId: string    GET THE PRICE FROM THE DB
+};
+
+type SuccessfulPaymentData = {
+  checkoutRequestId: string;
+  userId?: string;
+  transactionReference?: string;
+  paidAmount?: number;
 };
 
 //Create payment service
@@ -96,8 +104,115 @@ export const startPaymentService = async (userId: string, planId: string) => {
   }
 };
 
+//Settle sccessful payment from callback or query
+export const settleSuccessfulPaymentService = async (data: SuccessfulPaymentData) => {
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    const [payment] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.checkoutRequestId, data.checkoutRequestId))
+      .for("update")
+      .limit(1);
+
+    if (!payment) return { processed: false as const, reason: "not_found" };
+
+    if (data.userId && payment.userId !== data.userId)
+      throw new AppError(403, "Forbidden");
+
+    if (
+      data.paidAmount !== undefined &&
+      Number(payment.amount) !== data.paidAmount
+    ) {
+      return { processed: false as const, reason: "amount_mismatch" };
+    }
+
+    //Mark successful payment or backfill receipt from the callback
+    if (payment.status === "pending") {
+      await tx
+        .update(payments)
+        .set({
+          status: "successful",
+          transactionReference: data.transactionReference ?? null,
+          paidAt: now,
+        })
+        .where(eq(payments.id, payment.id));
+    } else if (payment.status === "successful") {
+      if (data.transactionReference && !payment.transactionReference) {
+        await tx
+        .update(payments)
+        .set({
+          transactionReference: data.transactionReference,
+        })
+        .where(
+          eq(payments.id, payment.id)
+        );
+      }
+    } else {
+      return { processed: false as const, reason: "invalid_status" };
+    }
+
+
+    //Activate the subscription status
+    const [row] = await tx
+    .select({ subscription: subscriptions, planDays: plans.durationDays})
+    .from(subscriptions)
+    .innerJoin(plans, eq(plans.id, subscriptions.planId))
+    .where(
+      eq(subscriptions.id, payment.subscriptionId)
+    )
+    .for('update')
+      .limit(1);
+
+
+    let status = row.subscription.status;
+
+    let endDate = row.subscription.endDate;
+
+
+    if(row && status === 'pending'){
+      status = 'active';
+      endDate = new Date(now.getTime() + row.planDays * 86_400_000);
+
+      await tx
+      .update(subscriptions)
+      .set({
+        status,
+        startDate: now,
+        endDate
+      })
+      .where(
+        eq(subscriptions.id, row.subscription.id),
+      )
+    }
+
+
+    //Upgrade user account to premium only if a live subscription exists
+    const eligible = status === 'active' && !!endDate && endDate > now;
+
+    if(eligible){
+      await tx
+      .update(users)
+      .set({
+        accountType: 'premium'
+      })
+      .where(
+        eq(users.id, payment.userId)
+      )
+    }
+
+
+    return {
+      processed: true as const,
+      eligible,
+      paymentId: payment.id,
+      subscriptionId: row.subscription.id
+    }
+  });
+};
+
 //Update successfull payment service from callback
-export const updateSuccessfullPaymentService = async (
+/*export const updateSuccessfullPaymentService = async (
   data: CompletePayment,
 ) => {
   return db.transaction(async (tx) => {
@@ -151,10 +266,10 @@ export const updateSuccessfullPaymentService = async (
 
     return { processed: true as const, payment, subscription, user };
   });
-};
+};*/
 
 //Update successful payment by checkout request id from mpesa query
-export const updatePaymentService = async (
+/*export const updatePaymentService = async (
   checkoutRequestId: string,
   //planId: string    GET THE PRICE FROM THE DB)
 ) => {
@@ -196,14 +311,14 @@ export const updatePaymentService = async (
     const [user] = await tx
       .update(users)
       .set({
-        accountType: "basic",
+        accountType: "premium",
       })
       .where(eq(users.id, payment.userId))
       .returning();
 
     return { payment, subscription, user };
   });
-};
+};*/
 
 //Failed payment service
 export const failedPaymentService = async (chackoutRequestId: string) => {
@@ -345,7 +460,7 @@ export const getPaymentByIdService = async (
 };
 
 //Fill the trnsaction reference number when callback arrives
-export const backFillReceiptService = async (
+/*export const backFillReceiptService = async (
   checkoutId: string,
   receipt: string,
 ) => {
@@ -365,29 +480,28 @@ export const backFillReceiptService = async (
   if (!payment) return { procesed: true as const };
 
   return payment;
-};
-
+};*/
 
 //Get active subscription service
-export const getActiveSubscriptionService = async(userId: string) => {
+export const getActiveSubscriptionService = async (userId: string) => {
   const [subsciription] = await db
-  .select({
-    id: subscriptions.id,
-    planId: subscriptions.planId,
-    status: subscriptions.status,
-    endDate: subscriptions.endDate
-  })
-  .from(subscriptions)
-  .where(
-    and(
-      eq(subscriptions.userId, userId),
-      eq(subscriptions.status, 'active'),
-      gte(subscriptions.endDate, new Date())
+    .select({
+      id: subscriptions.id,
+      planId: subscriptions.planId,
+      status: subscriptions.status,
+      endDate: subscriptions.endDate,
+    })
+    .from(subscriptions)
+    .where(
+      and(
+        eq(subscriptions.userId, userId),
+        eq(subscriptions.status, "active"),
+        gte(subscriptions.endDate, new Date()),
+      ),
     )
-  )
-  .limit(1);
+    .limit(1);
 
-  if(!subsciription) throw new AppError(404, 'Subscription not found');
+  if (!subsciription) throw new AppError(404, "Subscription not found");
 
   return subsciription;
-}
+};
