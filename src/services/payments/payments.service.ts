@@ -1,6 +1,6 @@
 import db from "../../db/index.js";
 import { payments } from "../../db/schema/payments.schema.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { subscriptions } from "../../db/schema/subscription.schema.js";
 import { AppError } from "../../errors/AppError.js";
 import { plans } from "../../db/schema/plans.schema.js";
@@ -17,6 +17,7 @@ type CompletePayment = {
 export const startPaymentService = async (userId: string, planId: string) => {
   try {
     return await db.transaction(async (tx) => {
+      //Get the current plan
       const [plan] = await tx
         .select({ id: plans.id, price: plans.price })
         .from(plans)
@@ -25,6 +26,7 @@ export const startPaymentService = async (userId: string, planId: string) => {
 
       if (!plan) throw new AppError(404, "Plan not found");
 
+      //Update subscriptions status
       await tx
         .update(subscriptions)
         .set({
@@ -34,11 +36,11 @@ export const startPaymentService = async (userId: string, planId: string) => {
           and(
             eq(subscriptions.userId, userId),
             eq(subscriptions.status, "active"),
-            eq(subscriptions.endDate, new Date()),
+            lte(subscriptions.endDate, new Date()),
           ),
-        )
-        .returning();
+        );
 
+      //Check for existing subscription
       const [existing] = await tx
         .select({ id: subscriptions.id })
         .from(subscriptions)
@@ -56,11 +58,21 @@ export const startPaymentService = async (userId: string, planId: string) => {
           "You already have an active or pending subscription",
         );
 
+      //Downgrade user account status
+      await tx
+        .update(users)
+        .set({
+          accountType: "basic",
+        })
+        .where(and(eq(users.id, userId), eq(users.accountType, "premium")));
+
+      //  create a pending subscription
       const [subscription] = await tx
         .insert(subscriptions)
         .values({ userId, planId })
         .returning();
 
+      //Create a new pending payment
       const [payment] = await tx
         .insert(payments)
         .values({
@@ -74,7 +86,7 @@ export const startPaymentService = async (userId: string, planId: string) => {
       return { subscription, payment };
     });
   } catch (err: any) {
-    if (err.code === "23505") {
+    if ((err.code ?? err.cause?.code) === "23505") {
       throw new AppError(
         409,
         "You already have an active or pending subscription",
@@ -129,16 +141,13 @@ export const updateSuccessfullPaymentService = async (
       )
       .returning();
 
-      const [user] = await tx
+    const [user] = await tx
       .update(users)
       .set({
-        accountType: 'premium'
+        accountType: "premium",
       })
-      .where(
-        eq(users.id, payment.userId)
-      )
+      .where(eq(users.id, payment.userId))
       .returning();
-
 
     return { processed: true as const, payment, subscription, user };
   });
@@ -184,7 +193,15 @@ export const updatePaymentService = async (
       )
       .returning();
 
-    return { payment, subscription };
+    const [user] = await tx
+      .update(users)
+      .set({
+        accountType: "basic",
+      })
+      .where(eq(users.id, payment.userId))
+      .returning();
+
+    return { payment, subscription, user };
   });
 };
 
@@ -349,3 +366,28 @@ export const backFillReceiptService = async (
 
   return payment;
 };
+
+
+//Get active subscription service
+export const getActiveSubscriptionService = async(userId: string) => {
+  const [subsciription] = await db
+  .select({
+    id: subscriptions.id,
+    planId: subscriptions.planId,
+    status: subscriptions.status,
+    endDate: subscriptions.endDate
+  })
+  .from(subscriptions)
+  .where(
+    and(
+      eq(subscriptions.userId, userId),
+      eq(subscriptions.status, 'active'),
+      gte(subscriptions.endDate, new Date())
+    )
+  )
+  .limit(1);
+
+  if(!subsciription) throw new AppError(404, 'Subscription not found');
+
+  return subsciription;
+}

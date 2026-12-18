@@ -1,4 +1,5 @@
 import { AppError } from "../errors/AppError.js";
+import { getActiveSubscriptionService } from "../services/payments/payments.service.js";
 import { getUserQuery } from "../services/user/users.services.js";
 import { RequestAuth } from "./authenticate.js";
 import { Response, NextFunction } from "express";
@@ -8,14 +9,22 @@ export const requirePremium = async (
   res: Response,
   next: NextFunction,
 ) => {
-  if (!req.user) throw new AppError(401, "Unauthorized");
+  try{
+    if (!req.user) throw new AppError(401, "Unauthorized");
 
-  const user = await getUserQuery(req.user.userId);
+    const subscription = await getActiveSubscriptionService(req.user.userId);
 
-  if (!user) throw new AppError(404, "User not found");
+    if (
+      !subscription ||
+      subscription.status !== "active" ||
+      !subscription.endDate ||
+      subscription.endDate <= new Date()
+    ) {
+      throw new AppError(403, "An active subscription is required. Upgrade your account to continue");
+    }
 
-  if (user.accountType !== "premium")
-    throw new AppError(403, "Forbidden. Upgrade your account to continue");
-
-  next();
+    next();
+  } catch (err) {
+    next(err);
+  }
 };
